@@ -1,7 +1,6 @@
 import Queue from "../structures/Queue";
-import { getCharTable, type CharOpts } from "./PlaintextGenerating";
+import { getCharTable, type BruteForceOpts, type CharOpts } from "./PlaintextGenerating";
 import PoolWorker from "./PoolWorker";
-import type Task from "../structures/BruteforceWorkerTask";
 
 export interface PoolOpts {
     chars: CharOpts;
@@ -13,9 +12,9 @@ export interface PoolType {
     workerCount: number;
     workers: Array<PoolWorker>;
     freeWorkers: Queue<PoolWorker>;
-    taskQueue: Queue<Task>;
+    taskQueue: Queue<BruteForceOpts>;
     configure: (config: PoolOpts) => void;
-    addTask: (task: Task) => void;
+    addTask: (task: BruteForceOpts) => void;
     terminate: () => void;
 }
 
@@ -24,11 +23,11 @@ class WorkerPool implements PoolType {
     workerCount: number = 0;
     workers: PoolWorker[] = [];
     freeWorkers: Queue<PoolWorker> = new Queue<PoolWorker>();
-    taskQueue: Queue<Task> = new Queue<Task>();
+    taskQueue: Queue<BruteForceOpts> = new Queue<BruteForceOpts>();
 
     initialized: boolean = false;
 
-    addTask(task: Task): void {
+    addTask(task: BruteForceOpts): void {
         if(!this.initialized) return this._throwUninitialized();
 
         this.taskQueue.enqueue(task);
@@ -95,14 +94,8 @@ class WorkerPool implements PoolType {
     }
 
     private handleWorkerMessage(worker: PoolWorker, e: MessageEvent): void {
-        const task = worker.currentTask;
-
         if(e.data.type = 'success') {
-            console.log(`Worker ${worker.id} completed task ${task?.id || 'unknown'}`);
-
-            if(task?.onSuccess) {
-                task.onSuccess(e.data.plaintext, task);
-            }
+            console.log(`Worker ${worker.id} completed a task`);
         }
 
         worker.clearTask();
@@ -114,15 +107,7 @@ class WorkerPool implements PoolType {
     }
 
     private handleWorkerError(worker: PoolWorker, error: ErrorEvent): void {
-         const task = worker.currentTask;
-
         console.error(`Worker ${worker.id} encountered an error:`, error);
-        
-        if (task?.onError) {
-            task.onError(error, task);
-        }
-
-        // Clear task and re-enqueue worker
         worker.clearTask();
         this.freeWorkers.enqueue(worker);
 

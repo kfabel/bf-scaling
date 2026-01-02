@@ -30,19 +30,33 @@ function App() {
     finish(plaintext, task.id);
   }
 
-  const enqueueTasks = (task: Task) => {
+  const prepareTask = (task: Task) => {
     task.onSuccess = completeTask;
-    WorkerPool.addTask(task);
   }
 
   useEffect(() => {
     if(started) return;
     started = true
     setInterval(() => {
+      const freeWorkerCount = WorkerPool.freeWorkers.size;
+      if(!freeWorkerCount) return;
       poll(
-        WorkerPool.freeWorkers.size, 
-        (tasks) => 
-          tasks?.forEach(enqueueTasks)
+        freeWorkerCount, 
+        (tasks) => {
+          tasks?.forEach(prepareTask);
+
+          if(!tasks) return;
+
+          for(let i = 0; i < freeWorkerCount; i++){
+            const startOffset = i;
+            const stepSize = freeWorkerCount;
+            WorkerPool.addTask({
+              tasks: tasks,
+              startOffset: startOffset,
+              stepSize: stepSize
+            })
+          }
+        }
       );
     }, 10_000);
   }, [])

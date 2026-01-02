@@ -1,15 +1,15 @@
 import { bruteforce } from '../utils/PlaintextGenerating';
+import type Task from '../structures/BruteforceWorkerTask';
 
 self.onmessage = (e: MessageEvent) => {
-  const { table, minLength, maxLength, correctHash } = e.data;
+
+  const tasks: Task[] = e.data.tasks;
+  const startOffset: number = e.data.startOffset;
+  const stepSize: number = e.data.stepSize;
   
   bruteforce({
-    table,
-    minLength,
-    maxLength,
-    correctHash,
-    doneCallback: (plaintext: string) => {
-      self.postMessage({ type: 'success', plaintext });
-    }
+    tasks: tasks,
+    startOffset: startOffset,
+    stepSize: stepSize
   });
 };

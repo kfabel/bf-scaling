@@ -1,19 +1,19 @@
-import type Task from "../structures/BruteforceWorkerTask";
 import BruteforceWorker from "../workers/Bruteforce.worker?worker"
+import type { BruteForceOpts } from "./PlaintextGenerating";
 
 export default class PoolWorker {
     readonly id: number;
     readonly worker: Worker;
-    currentTask: Task | null = null;
+    currentTask: BruteForceOpts | null = null;
 
     constructor(id: number) {
         this.id = id;
         this.worker = new BruteforceWorker({ name: id.toString() });
     }
 
-    assignTask(task: Task): void {
+    assignTask(task: BruteForceOpts): void {
         this.currentTask = task;
-        this.worker.postMessage(task.data);
+        this.worker.postMessage(task);
     }
 
     clearTask(): void {

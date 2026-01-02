@@ -1,4 +1,5 @@
 import {type HashPair, getHashes, storeHashes} from "./Caching";
+import type Task from "../structures/BruteforceWorkerTask";
 import hashPassword from "./Hashing";
 
 const BATCH_SIZE = 1000;
@@ -26,37 +27,64 @@ export function getCharTable({letters, numbers, caps, specials} : CharOpts): str
 }
 
 export type BruteForceOpts = {
-    table : string, 
-    minLength: number, 
-    maxLength: number,
-    correctHash: string,
-    doneCallback: (plaintext: string) => void;
+    tasks: Array<Task>,
+    startOffset: number,
+    stepSize: number
 }
-
 function validateSha256(hash: string): boolean {
     return /^[a-f0-9]{64}$/i.test(hash);
 }
 
-export async function bruteforce({
-    table,
-    minLength, 
-    maxLength, 
-    correctHash,
-    doneCallback
-} : BruteForceOpts ) : Promise<void> {
-
-    if(!validateSha256(correctHash)) {
-        doneCallback("!!INVALID_HASH!!");
-        return;
+function offsetToPtrs(offset: number, tableSize: number, minLength: number): Uint8Array {
+    if (offset === 0) return new Uint8Array(minLength);
+    
+    let remaining = offset;
+    let length = minLength;
+    
+    // Calculate which length we're at
+    while (remaining >= Math.pow(tableSize, length)) {
+        remaining -= Math.pow(tableSize, length);
+        length++;
     }
+    
+    const ptrs = new Uint8Array(length);
+    
+    // Convert remaining offset to pointer positions
+    for (let i = 0; i < length; i++) {
+        ptrs[i] = remaining % tableSize;
+        remaining = Math.floor(remaining / tableSize);
+    }
+    
+    return ptrs;
+}
 
-    const tableSize: number = table.length;
-    let ptrs : Uint8Array = new Uint8Array(minLength);
-    let tries: number = 0;
+export async function bruteforce({tasks: tasks, startOffset: startOffset, stepSize: stepSize} : BruteForceOpts ) : Promise<void> {
+
+    const correctHashes: Map<string, Task> = new Map<string, Task>();
+
+    tasks.forEach((task: Task) => {
+        const correctHash = task.data.correctHash;
+         if(!validateSha256(correctHash)) {
+            if(task.onSuccess)
+                task.onSuccess("!!INVALID_HASH!!", task);
+            return;
+        }
+        correctHashes.set(correctHash, task);
+    });
+
+    const table = [...new Set(tasks.flatMap(task => task.data.table.split('')))].join('');
+
+   
+
+    const tableSize: number = Math.max(...tasks.map((task: Task): number => task.data.table.length));
+    const minLength: number = Math.min(...tasks.map((task: Task) => task.data.minLength));
+    const maxLength: number = Math.max(...tasks.map((tasks: Task) => tasks.data.maxLength))
+    let ptrs : Uint8Array = offsetToPtrs(startOffset, tableSize, minLength);
+    let tries: number = startOffset;
 
     let it = 0;
 
-    const maxLen = maxLength || 24;
+    const maxLen = maxLength ? maxLength : 12;
 
     const plaintextBuffer = new Array(maxLen);
 
@@ -72,23 +100,21 @@ export async function bruteforce({
 
 
     const movePtrs = (): boolean => {
-        tries++;
+        tries += stepSize;
         if (tries >= maxTries) return false;
 
-        let carry = true;
-        for (let i = 0; i < ptrs.length; i++) {
-            if(carry){
-                ptrs[i]++;
-                if (ptrs[i] < tableSize) {
-                    carry = false;
-                    break;
-                }
-                ptrs[i] = 0;
-            }
+        let carry = stepSize;
+        for (let i = 0; i < ptrs.length && carry > 0; i++) {
+            ptrs[i] += carry;
+            carry = Math.floor(ptrs[i] / tableSize);
+            ptrs[i] = ptrs[i] % tableSize;
         }
 
-        if (carry && ptrs.length < maxLen) {
-            ptrs = new Uint8Array(ptrs.length + 1);
+        if (carry > 0 && ptrs.length < maxLen) {
+            const newPtrs = new Uint8Array(ptrs.length + 1);
+            newPtrs.set(ptrs);
+            newPtrs[ptrs.length] = carry % tableSize;
+            ptrs = newPtrs;
         }
 
         return true;
@@ -122,10 +148,11 @@ export async function bruteforce({
         }
         
         for (let i = 0; i < batch.length; i++) {
-            if(batch[i].hash === correctHash) {
-                doneCallback(batch[i].plaintext);
-                return;
+            const doneTask = correctHashes.get(batch[i].hash||'');
+            if(doneTask && doneTask.onSuccess){
+                doneTask.onSuccess(batch[i].plaintext, doneTask);
             }
+
         }
         if(it % 100 == 0) console.log(batch[batch.length - 1]);
     } while (tries < maxTries);
