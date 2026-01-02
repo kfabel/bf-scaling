@@ -1,0 +1,23 @@
+{
+  "name": "bf-controlls",
+  "version": "1.0.0",
+  "main": "index.js",
+  "license": "MIT",
+  "dependencies": {
+    "@babel/core": "^7.28.5",
+    "@babel/preset-env": "^7.28.5",
+    "@symfony/webpack-encore": "^5.3.1",
+    "core-js": "^3.47.0",
+    "sass": "^1.97.1",
+    "sass-loader": "^16.0.6",
+    "webpack": "^5.104.1"
+  },
+  "devDependencies": {
+    "@hotwired/stimulus": "^3.0.0",
+    "@symfony/stimulus-bridge": "^3.2.0 || ^4.0.0",
+    "@types/webpack-env": "^1.18.8",
+    "ts-loader": "^9.5.4",
+    "typescript": "^5.9.3",
+    "webpack-cli": "^6.0.1"
+  }
+}
