@@ -63,8 +63,16 @@ class HashTaskConfigurationAdmin extends AbstractAdmin {
     protected function configureListFields(ListMapper $list): void {
         $list
             ->addIdentifier('id')
-            ->add('correctHash')
+            ->add('name')
+            ->add('email')
             ->add('correctPlain')
+            ->add('resolved', 'boolean')
+            ->add('_actoins', 'actions', [
+                'actions' => [
+                    'edit' => [],
+                    'delete' => []
+                ]
+            ])
         ;
     }
     

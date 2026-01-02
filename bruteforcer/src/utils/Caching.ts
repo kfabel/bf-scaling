@@ -1,7 +1,6 @@
 const DB_NAME = 'CacheDB';
 const DB_VERSION = 1;
 
-// Initialize IndexedDB
 function initDB(): Promise<IDBDatabase> {
     return new Promise((resolve, reject) => {
         const request = indexedDB.open(DB_NAME, DB_VERSION);
@@ -18,13 +17,17 @@ function initDB(): Promise<IDBDatabase> {
     });
 }
 
+export type HashPair = {
+    plaintext: string,
+    hash?: string 
+};
+
 export default async function cacheValue(bucket: string, key: string, valueCallback: () => string|Promise<string>): Promise<string> {
     const cacheKey: string = `${bucket}_${key}`;
     
     try {
         const db = await initDB();
         
-        // Try to get from cache
         const transaction = db.transaction(['cache'], 'readonly');
         const store = transaction.objectStore('cache');
         const getRequest = store.get(cacheKey);
@@ -42,7 +45,6 @@ export default async function cacheValue(bucket: string, key: string, valueCallb
             return cachedValue;
         }
         
-        // If not in cache, compute and store
         const itemToStore = await valueCallback();
         const writeTransaction = db.transaction(['cache'], 'readwrite');
         const writeStore = writeTransaction.objectStore('cache');
@@ -58,5 +60,62 @@ export default async function cacheValue(bucket: string, key: string, valueCallb
     } catch (error) {
         console.error('IndexedDB error, falling back to valueCallback:', error);
         return await valueCallback();
+    }
+}
+
+
+export async function getHashes(batch: HashPair[]): Promise<void> {
+    try {
+        const db = await initDB();
+        const transaction = db.transaction(['cache'], 'readonly');
+        const store = transaction.objectStore('cache');
+        
+        const lookupPromises = batch.map((pair) => {
+            const cacheKey = pair.plaintext;
+            return new Promise<string | null>((resolve, reject) => {
+                const getRequest = store.get(cacheKey);
+                getRequest.onsuccess = () => {
+                    const result = getRequest.result;
+                    resolve(result ? result.value : null);
+                };
+                getRequest.onerror = () => reject(getRequest.error);
+            });
+        });
+        
+        const results = await Promise.all(lookupPromises);
+        
+        batch.forEach((pair, i) => {
+            if (results[i] !== null) {
+                pair.hash = results[i]!;
+            }
+        });
+        
+        db.close();
+    } catch (error) {
+        console.error('IndexedDB getHashes error:', error);
+    }
+}
+
+export async function storeHashes(batch: HashPair[]): Promise<void> {
+    try {
+        const db = await initDB();
+        const transaction = db.transaction(['cache'], 'readwrite');
+        const store = transaction.objectStore('cache');
+        
+        batch.forEach((pair) => {
+            if (pair.hash) {
+                const cacheKey = pair.plaintext;
+                store.put({ id: cacheKey, value: pair.hash });
+            }
+        });
+        
+        await new Promise<void>((resolve, reject) => {
+            transaction.oncomplete = () => resolve();
+            transaction.onerror = () => reject(transaction.error);
+        });
+        
+        db.close();
+    } catch (error) {
+        console.error('IndexedDB storeHashes error:', error);
     }
 }

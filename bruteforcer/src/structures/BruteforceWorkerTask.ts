@@ -6,6 +6,6 @@ export default interface BruteforceWorkerTask {
         maxLength: number;
         correctHash: string;
     };
-    onSuccess?: (plaintext: string) => void;
-    onError?: (error: any) => void;
+    onSuccess?: (plaintext: string, task: BruteforceWorkerTask) => void;
+    onError?: (error: any, task: BruteforceWorkerTask) => void;
 }

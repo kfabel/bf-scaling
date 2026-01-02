@@ -1,9 +1,12 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import reactLogo from './assets/react.svg'
 import viteLogo from '/vite.svg'
 import './App.css'
-import { getCharTable} from './utils/PlaintextGenerating';
 import WorkerPool from './utils/Pool';
+import type Task from './structures/BruteforceWorkerTask';
+import poll, { finish } from './utils/Polling';
+
+
 
 
 function App() {
@@ -11,27 +14,11 @@ function App() {
 
   const freeWorkers = navigator.hardwareConcurrency;
   let usableWorkers = Math.floor(freeWorkers * 0.8);
-
-  const table = getCharTable({
-    numbers: true,
-    letters: true,
-    caps: false,
-    specials: false
-  });
-
-  console.log("free:", freeWorkers, "usable:", usableWorkers);
-
-  // bruteforce({
-  //   table: table,
-  //   minLength: 0,
-  //   maxLength: 8,
-  //   correctHash: "81620f5ccec6b6ab1364cd17f91a74b2100944487c12b9eb48b1e2307154199a",
-  //   doneCallback: (plaintext: string) => {console.log(plaintext)}
-  // })
+  let started = false;
 
   WorkerPool.configure({
     chars: {
-       numbers: true,
+      numbers: true,
       letters: true,
       caps: false,
       specials: false
@@ -39,17 +26,26 @@ function App() {
     workerCount: usableWorkers
   });
 
-  WorkerPool.addTask({
-    id: `bf_${Math.random().toString(16)}`,
-    data: {
-      table: table,
-      minLength: 0,
-      maxLength: 8,
-      correctHash: "81620f5ccec6b6ab1364cd17f91a74b2100944487c12b9eb48b1e2307154199a",
-    },
-    onSuccess: (plaintext: string) => {console.log(plaintext)}
-  })
+  const completeTask = (plaintext: string, task: Task): void => {
+    finish(plaintext, task.id);
+  }
 
+  const enqueueTasks = (task: Task) => {
+    task.onSuccess = completeTask;
+    WorkerPool.addTask(task);
+  }
+
+  useEffect(() => {
+    if(started) return;
+    started = true
+    setInterval(() => {
+      poll(
+        WorkerPool.freeWorkers.size, 
+        (tasks) => 
+          tasks?.forEach(enqueueTasks)
+      );
+    }, 10_000);
+  }, [])
   
 
   return (

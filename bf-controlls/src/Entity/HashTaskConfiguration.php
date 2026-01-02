@@ -124,6 +124,17 @@ class HashTaskConfiguration {
 
 
     public function getCharacterConfig(): array {
+        $set = [];
+
+        if($this->numbers) $set[] = 'numbers';
+        if($this->letters) $set[] = 'letters';
+        if($this->caps) $set[] = 'caps';
+        if($this->specials) $set[] = 'specials';
+        
+        return $set;
+    }
+
+    public function getCharacterConfigBools(): array {
         return [
             'numbers' => $this->numbers,
             'letters' => $this->letters,
@@ -133,10 +144,19 @@ class HashTaskConfiguration {
     }
 
     public function setCharacterConfig(array $config): void {
-        
+        $values = [
+            'numbers' => false,
+            'letters' => false,
+            'caps' => false,
+            'specials' => false
+        ];
         foreach($config as $name) {
+            $values[$name] = true;
+        }
+
+        foreach($values as $name => $value) {
             if(\property_exists($this, $name))
-                $this->$name = true;
+                $this->$name = $value;
             else
                 throw new \InvalidArgumentException(
                     \sprintf("The property \"%s\" does not exist in \"%s\"", $name, $this::class)
@@ -189,8 +209,9 @@ class HashTaskConfiguration {
 
     public function getPayload(): array {
         return [
+            'id' => $this->getId()->toString(),
             'correctHash' => $this->correctHash,
-            'chars' => $this->getCharacterConfig(),
+            'chars' => $this->getCharacterConfigBools(),
             'minLength' => $this->minLength,
             'maxLength' => $this->maxLength
         ];

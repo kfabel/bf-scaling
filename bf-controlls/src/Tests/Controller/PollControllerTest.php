@@ -9,7 +9,7 @@ final class PollControllerTest extends WebTestCase
     public function testIndex(): void
     {
         $client = static::createClient();
-        $client->request('GET', '/poll');
+        $client->request('GET', '/api/poll');
 
         self::assertResponseIsSuccessful();
     }

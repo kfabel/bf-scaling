@@ -101,7 +101,7 @@ class WorkerPool implements PoolType {
             console.log(`Worker ${worker.id} completed task ${task?.id || 'unknown'}`);
 
             if(task?.onSuccess) {
-                task.onSuccess(e.data.plaintext);
+                task.onSuccess(e.data.plaintext, task);
             }
         }
 
@@ -119,7 +119,7 @@ class WorkerPool implements PoolType {
         console.error(`Worker ${worker.id} encountered an error:`, error);
         
         if (task?.onError) {
-            task.onError(error);
+            task.onError(error, task);
         }
 
         // Clear task and re-enqueue worker
