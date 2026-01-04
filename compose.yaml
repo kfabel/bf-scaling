@@ -1,0 +1,9 @@
+services:
+    nginx:
+      image: nginx:stable-alpine
+      depends_on:
+        - php
+      volumes:
+        - ./bf-controlls:/var/www/html/backend
+        - ./bruteforcer:/var/www/html/client
+        - ./docker/nginx/conf.d:/etc/nginx/conf.d:ro

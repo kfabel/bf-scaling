@@ -66,6 +66,7 @@ class HashTaskConfigurationAdmin extends AbstractAdmin {
             ->add('name')
             ->add('email')
             ->add('correctPlain')
+            ->add('status')
             ->add('resolved', 'boolean')
             ->add('_actoins', 'actions', [
                 'actions' => [

@@ -35,9 +35,33 @@ final class PollController extends AbstractController
 
         return $this->json([
             'success' => true,
+            'test' => $test,
             'data' => $unresolved->map(fn(HashTaskConfiguration $task): array => $task->getPayload())
         ]);
     }
+
+    // #[Route('/pick')]
+    // public function pick(Request $request, HashTaskConfigurationRepository $taskRepo, EntityManagerInterface $em): JsonResponse {
+    //     $id = $request->get('id', null);
+
+    //     if($id === null) {
+    //         return $this->json([
+    //             'success' => false,
+    //             'message' => 'The task id is missing'
+    //         ]);
+    //     }
+
+
+    //     $task = $taskRepo->find($id);
+    //     $task->setStatus('processing');
+
+    //     $em->persist($task);
+    //     $em->flush();
+
+    //     return $this->json([
+    //         'success' => true
+    //     ]);
+    // }
 
     #[Route('/finish')]
     public function finish(Request $request, HashTaskConfigurationRepository $taskRepo, EntityManagerInterface $em): JsonResponse {
@@ -56,6 +80,29 @@ final class PollController extends AbstractController
         $task->setCorrectPlain($plain);
         $task->setStatus('resolved');
         $task->setResolved(true);
+
+        $em->persist($task);
+        $em->flush();
+
+        return $this->json([
+            'success' => true
+        ]);
+    }
+
+    #[Route(path: '/fail')]
+    public function fail(Request $request, HashTaskConfigurationRepository $taskRepo, EntityManagerInterface $em): JsonResponse {
+        $id = $request->get('id', null);
+
+        if($id === null) {
+            return $this->json([
+                'success' => false,
+                'message' => 'The task id is missing'
+            ]);
+        }
+
+
+        $task = $taskRepo->find($id);
+        $task->setStatus(null);
 
         $em->persist($task);
         $em->flush();

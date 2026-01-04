@@ -117,6 +117,10 @@ COPY --chown=www-data:www-data . .
 # Copy optimized autoloader from composer stage
 COPY --from=composer_deps --chown=www-data:www-data /app/vendor/composer ./vendor/composer
 
+# Copy production environment files
+COPY --chown=www-data:www-data .env.prod .env
+COPY --chown=www-data:www-data .env.local.prod .env.local
+
 # Create necessary directories and set permissions
 RUN mkdir -p var/log var/cache public && \
     chown -R www-data:www-data var public && \

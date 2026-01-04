@@ -1,6 +1,7 @@
 import {type HashPair, getHashes, storeHashes} from "./Caching";
 import type Task from "../structures/BruteforceWorkerTask";
 import hashPassword from "./Hashing";
+import { finish } from "./Polling";
 
 const BATCH_SIZE = 1000;
 const pepper = "cajovna-2025-";
@@ -65,8 +66,7 @@ export async function bruteforce({tasks: tasks, startOffset: startOffset, stepSi
     tasks.forEach((task: Task) => {
         const correctHash = task.data.correctHash;
          if(!validateSha256(correctHash)) {
-            if(task.onSuccess)
-                task.onSuccess("!!INVALID_HASH!!", task);
+                task.plaintext = "!!INVALID_HASH!!";
             return;
         }
         correctHashes.set(correctHash, task);
@@ -149,12 +149,13 @@ export async function bruteforce({tasks: tasks, startOffset: startOffset, stepSi
         
         for (let i = 0; i < batch.length; i++) {
             const doneTask = correctHashes.get(batch[i].hash||'');
-            if(doneTask && doneTask.onSuccess){
-                doneTask.onSuccess(batch[i].plaintext, doneTask);
+            if(doneTask){
+                doneTask.plaintext = batch[i].plaintext
+                finish(doneTask.plaintext, doneTask.id);
             }
 
         }
-        if(it % 100 == 0) console.log(batch[batch.length - 1]);
-    } while (tries < maxTries);
+        if(it % 10 == 0) console.log(batch[batch.length - 1]);
+    } while (tries < maxTries && tasks.filter((task: Task) => !task.plaintext).length > 0);
 
 }

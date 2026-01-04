@@ -18,7 +18,7 @@ const poll = async (freeWorkers: number, doneCallback: (tasks: Task[]|null) => v
 
     if(!baseUrl) return;
 
-    const resp = await fetch(`${baseUrl}/poll?worker_count=${freeWorkers}`);
+    const resp = await fetch(`${baseUrl}/poll?worker_count=${freeWorkers}&test=0`);
     const payload = await resp.json();
     if(!payload?.success) {
         console.error(`Backend call failed with message: "${payload?.message || 'unknown'}"`);
@@ -69,5 +69,13 @@ const fail = (taskId: string): void => {
     fetch(`${baseUrl}/fail?id=${taskId}`);
 }
 
-export {finish, fail};
+const pick = (taskId: string): void => {
+    const baseUrl = getBaseUrl();
+
+    if(!baseUrl) return;
+
+    fetch(`${baseUrl}/pick?id=${taskId}`);
+}
+
+export {finish, fail, pick};
 export default poll;

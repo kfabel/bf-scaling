@@ -16,6 +16,8 @@ export interface PoolType {
     configure: (config: PoolOpts) => void;
     addTask: (task: BruteForceOpts) => void;
     terminate: () => void;
+    setSuccessHandler: (handler: (task: BruteForceOpts) => void) => void;
+    setErrorHandler: (handler: (error: any, task: BruteForceOpts) => void) => void;
 }
 
 class WorkerPool implements PoolType {
@@ -26,6 +28,10 @@ class WorkerPool implements PoolType {
     taskQueue: Queue<BruteForceOpts> = new Queue<BruteForceOpts>();
 
     initialized: boolean = false;
+    
+    private onTaskSuccess?: (task: BruteForceOpts) => void;
+    private onTaskError?: (error: any, task: BruteForceOpts) => void;
+
 
     addTask(task: BruteForceOpts): void {
         if(!this.initialized) return this._throwUninitialized();
@@ -55,6 +61,14 @@ class WorkerPool implements PoolType {
         this.freeWorkers.clear();
         this.taskQueue.clear();
         this.initialized = false;
+    }
+
+    setSuccessHandler(handler: (task: BruteForceOpts) => void): void {
+        this.onTaskSuccess = handler;
+    }
+
+    setErrorHandler(handler: (error: any, task: BruteForceOpts) => void): void {
+        this.onTaskError = handler;
     }
 
     private _throwUninitialized(): void {
@@ -94,8 +108,13 @@ class WorkerPool implements PoolType {
     }
 
     private handleWorkerMessage(worker: PoolWorker, e: MessageEvent): void {
-        if(e.data.type = 'success') {
+        if(e.data.type === 'success') {
             console.log(`Worker ${worker.id} completed a task`);
+            
+            // Call the success handler if set
+            if(this.onTaskSuccess && e.data.plaintext && e.data.task) {
+                this.onTaskSuccess(e.data.task);
+            }
         }
 
         worker.clearTask();
@@ -108,6 +127,13 @@ class WorkerPool implements PoolType {
 
     private handleWorkerError(worker: PoolWorker, error: ErrorEvent): void {
         console.error(`Worker ${worker.id} encountered an error:`, error);
+        
+        // Call the error handler if set
+        if(this.onTaskError && worker.currentTask) {
+            // Extract task info from currentTask if needed
+            this.onTaskError(error, worker.currentTask); // Adjust as needed
+        }
+        
         worker.clearTask();
         this.freeWorkers.enqueue(worker);
 

@@ -29,14 +29,6 @@ services:
     environment:
       - 'DATABASE_URL=postgres://${POSTGRES_USER:-app}:${POSTGRES_PASSWORD:-!ChangeMe!}@database:5432/${POSTGRES_DB:-app}?serverVersion=${POSTGRES_VERSION:-16}'
 
-  nginx:
-    image: nginx:stable-alpine
-    depends_on:
-      - php
-    volumes:
-      - .:/var/www/html
-      - ./docker/nginx/conf.d:/etc/nginx/conf.d:ro
-
 
 
 volumes:

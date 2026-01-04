@@ -1,5 +1,7 @@
 import BruteforceWorker from "../workers/Bruteforce.worker?worker"
 import type { BruteForceOpts } from "./PlaintextGenerating";
+import type Task from "../structures/BruteforceWorkerTask";
+import { fail } from "./Polling";
 
 export default class PoolWorker {
     readonly id: number;
@@ -21,7 +23,16 @@ export default class PoolWorker {
     }
 
     terminate(): void {
+        
         this.worker.terminate();
+    }
+
+    failUnfinishedTasks(): void {
+        this.currentTask?.tasks.forEach((task: Task) => {
+            if(!task.plaintext) {
+                fail(task.id);
+            }
+        })
     }
 
     setMessageHandler(handler: (e: MessageEvent) => void): void {

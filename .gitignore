@@ -1,0 +1,25 @@
+# Environment files
+.env.prod
+.env.prod.*
+.env.local
+.env.*.local
+
+# Docker volumes
+registry-data/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# Backups
+*.sql
+backup/
