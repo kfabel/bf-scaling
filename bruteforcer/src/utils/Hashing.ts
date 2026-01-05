@@ -17,7 +17,32 @@ const hashPassword = (input: string): string => {
   return toHex(hash);
 }
 
+const isWebGPUAvailable = async (): Promise<boolean> => {
+  if (!navigator.gpu) return false;
+  try {
+    const adapter = await navigator.gpu.requestAdapter();
+    return adapter !== null;
+  } catch {
+    return false;
+  }
+};
+
+let webGPUSupported: boolean | null = null;
+
 const hashSameSize32 = async (inputs: Uint8Array[]): Promise<string[]> => {
+  if (webGPUSupported === null) {
+    webGPUSupported = await isWebGPUAvailable();
+    console.log(`WebGPU ${webGPUSupported ? 'available' : 'not available'}, using ${webGPUSupported ? 'GPU' : 'CPU'} hashing`);
+  }
+
+  if (!webGPUSupported) {
+    return inputs.map(input => {
+      const hash = sha256(input);
+      return toHex(hash);
+    });
+  }
+
+  // GPU path
   let l = inputs[0].length;
   inputs.forEach((input: Uint8Array) => {
     if(input.length !== l) throw new Error("All inputs must be of the same length");
@@ -25,20 +50,29 @@ const hashSameSize32 = async (inputs: Uint8Array[]): Promise<string[]> => {
     if(l % 4 !== 0) throw new Error("All inputs must be divisible by 4B");
   })
 
-  const res = await sha256_gpu(inputs);
+  try {
+    const res = await sha256_gpu(inputs);
 
-  const unpacked: string[] = [];
+    const unpacked: string[] = [];
 
-  for(let i = 0; i < res.length; i += 32) {
-    let hex: string = '';
-    for (let j = 0; j < 32; j++) {
-      hex += (res[i+j] >>> 4).toString(16);
-      hex += (res[i+j] & 0xF).toString(16);
+    for(let i = 0; i < res.length; i += 32) {
+      let hex: string = '';
+      for (let j = 0; j < 32; j++) {
+        hex += (res[i+j] >>> 4).toString(16);
+        hex += (res[i+j] & 0xF).toString(16);
+      }
+      unpacked.push(hex);
     }
-    unpacked.push(hex);
-  }
 
-  return unpacked;
+    return unpacked;
+  } catch (error) {
+    console.warn('GPU hashing failed, falling back to CPU:', error);
+    // Fallback to CPU on error
+    return inputs.map(input => {
+      const hash = sha256(input);
+      return toHex(hash);
+    });
+  }
 }
 
 export default hashPassword;
