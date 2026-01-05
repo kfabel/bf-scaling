@@ -1,6 +1,7 @@
 import EnvLoader from "./DotEnv";
 import type Task from "../structures/BruteforceWorkerTask";
 import { getCharTable } from "./PlaintextGenerating";
+import type { HashPair } from "./Caching";
 
 const getBaseUrl = (): string|null =>  {
     const baseUrl: string|null = new EnvLoader().get<string>("BACKEND_URL");
@@ -69,13 +70,23 @@ const fail = (taskId: string): void => {
     fetch(`${baseUrl}/fail?id=${taskId}`);
 }
 
-const pick = (taskId: string): void => {
-    const baseUrl = getBaseUrl();
+const getPairs = async (): Promise<HashPair[]> => {
+     const baseUrl = getBaseUrl();
 
-    if(!baseUrl) return;
+    if(!baseUrl) return [];
 
-    fetch(`${baseUrl}/pick?id=${taskId}`);
+    const resp = await fetch(`${baseUrl}/hashed`);
+    const payload = await resp.json();
+
+    return payload?.data?.map((item: any) : HashPair|null => {
+        if(!item.plain || !item.hash) return null;
+
+        return {
+            plaintext: item.plain,
+            hash: item.hash
+        }
+    }).filter((pair: HashPair|null) => pair !== null);
 }
 
-export {finish, fail, pick};
+export {finish, fail, getPairs};
 export default poll;

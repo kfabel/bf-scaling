@@ -10,6 +10,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@marco_ciaramella/sha256-gpu": "^1.1.5",
     "@noble/hashes": "^2.0.1",
     "react": "^19.2.0",
     "react-dom": "^19.2.0"

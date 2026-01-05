@@ -27,7 +27,7 @@ class HashTaskConfigurationRepository extends ServiceEntityRepository {
 
     public function findResolved(int|null $count): array|Collection {
         return $this->findBy(
-            criteria: ['resolved' => false], 
+            criteria: ['resolved' => true], 
             limit: $count
         );
     }

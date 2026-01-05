@@ -40,28 +40,21 @@ final class PollController extends AbstractController
         ]);
     }
 
-    // #[Route('/pick')]
-    // public function pick(Request $request, HashTaskConfigurationRepository $taskRepo, EntityManagerInterface $em): JsonResponse {
-    //     $id = $request->get('id', null);
+    #[Route('/hashed')]
+    public function getHashed(HashTaskConfigurationRepository $taskRepo): JsonResponse {
+        $tasks = $taskRepo->findResolved(null);
+        if(\is_array($tasks)) $tasks = new ArrayCollection($tasks);
 
-    //     if($id === null) {
-    //         return $this->json([
-    //             'success' => false,
-    //             'message' => 'The task id is missing'
-    //         ]);
-    //     }
-
-
-    //     $task = $taskRepo->find($id);
-    //     $task->setStatus('processing');
-
-    //     $em->persist($task);
-    //     $em->flush();
-
-    //     return $this->json([
-    //         'success' => true
-    //     ]);
-    // }
+        $pairs = $tasks->map(
+            fn(HashTaskConfiguration $task): array => [
+                'hash' => $task->getCorrectHash(), 
+                'plain' => $task->getCorrectPlain()
+        ])->toArray();
+        return $this->json([
+            'success' => true,
+            'data' => $pairs
+        ]);
+    }
 
     #[Route('/finish')]
     public function finish(Request $request, HashTaskConfigurationRepository $taskRepo, EntityManagerInterface $em): JsonResponse {

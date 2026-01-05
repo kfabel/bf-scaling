@@ -8,7 +8,7 @@ export interface PoolOpts {
 }
 
 export interface PoolType {
-    charTable: string;
+    charTable: Uint8Array;
     workerCount: number;
     workers: Array<PoolWorker>;
     freeWorkers: Queue<PoolWorker>;
@@ -21,7 +21,7 @@ export interface PoolType {
 }
 
 class WorkerPool implements PoolType {
-    charTable: string = "";
+    charTable: Uint8Array = new Uint8Array;
     workerCount: number = 0;
     workers: PoolWorker[] = [];
     freeWorkers: Queue<PoolWorker> = new Queue<PoolWorker>();

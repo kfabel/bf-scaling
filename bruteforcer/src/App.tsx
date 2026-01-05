@@ -3,9 +3,10 @@ import reactLogo from './assets/react.svg'
 import viteLogo from '/vite.svg'
 import './App.css'
 import WorkerPool from './utils/Pool';
-import poll from './utils/Polling';
+import poll, { getPairs } from './utils/Polling';
 import type { BruteForceOpts } from './utils/PlaintextGenerating';
 import type Task from './structures/BruteforceWorkerTask';
+import { storeHashes, type HashPair } from './utils/Caching';
 
 
 
@@ -17,6 +18,13 @@ function App() {
   useEffect(() => {
     const freeWorkers = navigator.hardwareConcurrency;
     const usableWorkers = Math.floor(freeWorkers * 0.8);
+
+    getPairs().then((pairs: HashPair[]) => {
+      console.log(pairs);
+      storeHashes(pairs)
+    });
+
+
 
     // Configure pool once on mount
     WorkerPool.configure({

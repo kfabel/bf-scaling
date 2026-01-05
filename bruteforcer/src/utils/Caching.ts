@@ -119,3 +119,40 @@ export async function storeHashes(batch: HashPair[]): Promise<void> {
         console.error('IndexedDB storeHashes error:', error);
     }
 }
+
+export async function findPlain(hash: string): Promise<string | null> {
+    try {
+        const db = await initDB();
+        const transaction = db.transaction(['cache'], 'readonly');
+        const store = transaction.objectStore('cache');
+        
+        return new Promise<string | null>((resolve, reject) => {
+            const cursorRequest = store.openCursor();
+            
+            cursorRequest.onsuccess = (event) => {
+                const cursor = (event.target as IDBRequest<IDBCursorWithValue>).result;
+                
+                if (cursor) {
+                    if (cursor.value.value === hash) {
+                        db.close();
+                        resolve(cursor.value.id); // Return the plaintext (id)
+                        return;
+                    }
+                    cursor.continue();
+                } else {
+                    // No match found
+                    db.close();
+                    resolve(null);
+                }
+            };
+            
+            cursorRequest.onerror = () => {
+                db.close();
+                reject(cursorRequest.error);
+            };
+        });
+    } catch (error) {
+        console.error('IndexedDB findPlain error:', error);
+        return null;
+    }
+}
