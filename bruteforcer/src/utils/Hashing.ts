@@ -41,7 +41,6 @@ const hashSameSize32 = async (inputs: Uint8Array[]): Promise<string[]> => {
     });
   }
 
-  // GPU path
   let l = inputs[0].length;
   inputs.forEach((input: Uint8Array) => {
     if(input.length !== l) throw new Error("All inputs must be of the same length");
@@ -69,7 +68,6 @@ const hashSameSize32 = async (inputs: Uint8Array[]): Promise<string[]> => {
     return unpacked;
   } catch (error) {
     console.warn('GPU hashing failed, falling back to CPU:', error);
-    // Fallback to CPU on error
     return inputs.map(input => {
       const hash = sha256(input);
       return toHex(hash);
