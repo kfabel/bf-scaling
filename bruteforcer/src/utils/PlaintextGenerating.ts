@@ -3,9 +3,12 @@ import type Task from "../structures/BruteforceWorkerTask";
 import hashPassword, { hashSameSize32 } from "./Hashing";
 import { finish } from "./Polling";
 
-const BATCH_SIZE = 1000;
+const BATCH_SIZE = 50000;
 const pepper = "cajovna-2025-";
 const encoder = new TextEncoder();
+const decoder = new TextDecoder();
+const encPepper = encoder.encode(pepper);
+const debug = false;
 
 
 
@@ -81,6 +84,7 @@ export async function bruteforce({tasks: tasks, startOffset: startOffset, stepSi
         const plain = await findPlain(correctHash);
         if(plain) {
             task.plaintext = plain;
+            finish(plain, task.id);
             return;
         }
         correctHashes.set(correctHash, task);
@@ -105,16 +109,14 @@ export async function bruteforce({tasks: tasks, startOffset: startOffset, stepSi
 
     const maxLen = maxLength ? maxLength : 12;
 
-    const plaintextBuffer = new Array(maxLen);
-
-
     const maxTries = Math.pow(tableSize, maxLen);
 
-    const getPlaintext = (len: number): string => {
+    const getPlaintext = (len: number): Uint8Array => {
+        const result = new Uint8Array(len);
         for(let i = 0; i < len; i++) {
-            plaintextBuffer[i] = String.fromCharCode(table[ptrs[i]]);
+            result[i] = table[ptrs[i]];
         }
-        return plaintextBuffer.slice(0, len).join('');
+        return result;
     }
 
 
@@ -144,26 +146,33 @@ export async function bruteforce({tasks: tasks, startOffset: startOffset, stepSi
         const batch: HashPair[] = new Array(BATCH_SIZE);
         let batchCount = 0;
 
-
+        if (debug) performance.mark('plain-gen-start');
         while (batchCount < BATCH_SIZE && tries < maxTries) {
             batch[batchCount++] = {
-                plaintext: getPlaintext(ptrs.length)
+                plaintext: (
+                    () => {
+                        const pt = getPlaintext(ptrs.length);
+                        const combined = new Uint8Array(encPepper.length + pt.length);
+                        combined.set(encPepper);
+                        combined.set(pt, encPepper.length);
+                        return combined;
+                    }
+                )()
             };
             if (!movePtrs()) break;
         }
+        batch.length = batchCount;
+        if(debug) {
+            performance.mark('plain-gen-end');
+            performance.measure('plain-gen-duration');
+            performance.mark('batch-split-start');
+        }
 
-        // batch.length = batchCount;
-
-        // await getHashes(batch);
-
-        // const uncached = batch.filter((p: HashPair) => !p.hash);
-        
         const groupedBySize = new Map<number, HashPair[]>();
         const nonAligned = [];
         
         for (const p of batch) {
-            const byteLength = encoder.encode(pepper + p.plaintext).length;
-            
+            const byteLength = p.plaintext.length;
             if (byteLength % 4 === 0) {
                 if (!groupedBySize.has(byteLength)) {
                     groupedBySize.set(byteLength, []);
@@ -173,11 +182,15 @@ export async function bruteforce({tasks: tasks, startOffset: startOffset, stepSi
                 nonAligned.push(p);
             }
         }
-
+        if(debug) {
+            performance.mark('batch-split-end');
+            performance.measure('batch-split-duration');
+            performance.mark('hashing-start');
+        }
         await Promise.all([
             ...Array.from(groupedBySize.values()).map(async (group) => {
                 const hashes = await hashSameSize32(
-                    group.map((pair: HashPair) => encoder.encode(pepper + pair.plaintext))
+                    group.map((pair: HashPair) => pair.plaintext)
                 );
 
                 for(let i = 0; i < hashes.length; i++) {
@@ -185,32 +198,47 @@ export async function bruteforce({tasks: tasks, startOffset: startOffset, stepSi
                 }
             }),
             ...nonAligned.map(async (p) => {
-                p.hash = hashPassword(pepper + p.plaintext);
+                p.hash = hashPassword(p.plaintext);
             })
         ]);
 
-        // if (uncached.length > 0) {
-        //     await storeHashes(uncached);
-        // }
+        if(debug) {
+            performance.mark('hashing-end');
+            performance.measure('hashing-duration');
+            performance.mark('validation-start');
+        }
         
         for (let i = 0; i < batch.length; i++) {
-            const doneTask = correctHashes.get(batch[i].hash||'');
+            const hash = batch[i].hash;
+            if(!hash) continue;
+
+            const doneTask = correctHashes.get(hash||'');
             if(doneTask){
-                doneTask.plaintext = batch[i].plaintext
-                cacheValue("", doneTask.plaintext, () => batch[i].hash||'')
+                doneTask.plaintext = decoder.decode(batch[i].plaintext).replace(pepper, '');
+                correctHashes.delete(hash);
+                cacheValue("", doneTask.plaintext, () => hash||'')
                 finish(doneTask.plaintext, doneTask.id);
+
+                if (correctHashes.size === 0) break;
             }
 
         }
+        if(debug) {
+            performance.mark('validation-end')
+            performance.measure('validation-duration');
+            console.table(performance.getEntriesByType('measure'));
+        }
+
         if(it % 100 == 0) {
             const ops = BATCH_SIZE * 100;
             const deltaTime = Date.now() - timestamp;
             console.log(
-                `plain: ${batch[batch.length - 1].plaintext}`,
+                `plain: ${decoder.decode(batch[batch.length - 1].plaintext)}`,
                 `performed: ${ops} oprations in ${deltaTime} ms`,
                 `at speed ${(ops / deltaTime).toPrecision(2)} kops`
             )
         };
     } while (tries < maxTries && tasks.filter((task: Task) => !task.plaintext).length > 0);
 
+    console.log("worker completed all subtasks");
 }

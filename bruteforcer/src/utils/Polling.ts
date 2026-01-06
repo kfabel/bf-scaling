@@ -39,8 +39,8 @@ const poll = async (freeWorkers: number, doneCallback: (tasks: Task[]|null) => v
                     id: item.id,
                     data: {
                         table: getCharTable({
-                            letters: item.chars.letters || true,
-                            numbers: item.chars.numbers || true,
+                            letters: item.chars.letters,
+                            numbers: item.chars.numbers || false,
                             caps: item.chars.caps || false,
                             specials: item.chars.specials || false
                         }),

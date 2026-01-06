@@ -1,6 +1,8 @@
 const DB_NAME = 'CacheDB';
 const DB_VERSION = 1;
 
+const decoder = new TextDecoder();
+
 function initDB(): Promise<IDBDatabase> {
     return new Promise((resolve, reject) => {
         const request = indexedDB.open(DB_NAME, DB_VERSION);
@@ -18,12 +20,12 @@ function initDB(): Promise<IDBDatabase> {
 }
 
 export type HashPair = {
-    plaintext: string,
+    plaintext: Uint8Array,
     hash?: string 
 };
 
-export default async function cacheValue(bucket: string, key: string, valueCallback: () => string|Promise<string>): Promise<string> {
-    const cacheKey: string = `${bucket}_${key}`;
+export default async function cacheValue(_: string, key: string, valueCallback: () => string|Promise<string>): Promise<string> {
+    const cacheKey: string = key;
     
     try {
         const db = await initDB();
@@ -73,7 +75,7 @@ export async function getHashes(batch: HashPair[]): Promise<void> {
         const lookupPromises = batch.map((pair) => {
             const cacheKey = pair.plaintext;
             return new Promise<string | null>((resolve, reject) => {
-                const getRequest = store.get(cacheKey);
+                const getRequest = store.get(decoder.decode(cacheKey));
                 getRequest.onsuccess = () => {
                     const result = getRequest.result;
                     resolve(result ? result.value : null);
@@ -104,7 +106,10 @@ export async function storeHashes(batch: HashPair[]): Promise<void> {
         
         batch.forEach((pair) => {
             if (pair.hash) {
-                const cacheKey = pair.plaintext;
+                const cacheKey = decoder.decode(
+                    pair.plaintext.buffer ? 
+                        pair.plaintext : new Uint8Array(pair.plaintext)
+                );
                 store.put({ id: cacheKey, value: pair.hash });
             }
         });
